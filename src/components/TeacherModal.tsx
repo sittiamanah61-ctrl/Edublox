@@ -4,6 +4,7 @@ import {
   Building2,
   Download,
   FileInput,
+  FileText,
   ListOrdered,
   Plus,
   PlusCircle,
@@ -22,6 +23,7 @@ import type {
   QuizQuestion,
   VerificationStatus,
 } from '../types/game';
+import { exportQuestionsToPdf } from '../utils/pdfExport';
 
 export type TeacherTab = 'impor' | 'app' | 'materi' | 'soal' | 'ai' | 'kuis';
 
@@ -74,6 +76,7 @@ export function TeacherModal({
   const [newQD, setNewQD] = useState('');
   const [newQExp, setNewQExp] = useState('');
   const [newQRef, setNewQRef] = useState('https://dkv-psi.vercel.app/');
+  const [bankFilterBuilding, setBankFilterBuilding] = useState<string>('ALL');
 
   // Tab 5: AI Generator
   const [aiCount, setAiCount] = useState(3);
@@ -933,63 +936,134 @@ export function TeacherModal({
                 </button>
               </div>
 
-              <div className="space-y-2">
-                <h3 className="font-display font-bold text-sm text-slate-900">
-                  Daftar Bank Soal ({questions.length} Soal)
-                </h3>
-                {questions.map((q, idx) => (
-                  <div
-                    key={q.idSoal}
-                    className="rounded-2xl border border-slate-200 bg-white p-3.5 space-y-1.5 text-xs"
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex flex-wrap items-center gap-2 font-bold">
-                        <span className="text-slate-900">
-                          #{idx + 1} · {q.kodeGedung}
+              {(() => {
+                const filteredBankQuestions =
+                  bankFilterBuilding === 'ALL'
+                    ? questions
+                    : questions.filter((q) => q.kodeGedung === bankFilterBuilding);
+                const selectedMat = materials.find((m) => m.kodeGedung === bankFilterBuilding);
+                const scopeLabel = selectedMat
+                  ? `${selectedMat.kodeGedung} - ${selectedMat.bab}`
+                  : 'Semua Gedung & Bab';
+
+                const handleExportPdf = (includeAnswers: boolean) => {
+                  if (filteredBankQuestions.length === 0) {
+                    onToast('Tidak ada soal pada cakupan yang dipilih untuk diunduh.', 'warning');
+                    return;
+                  }
+                  const fileName = exportQuestionsToPdf({
+                    questions: filteredBankQuestions,
+                    appConfig,
+                    includeAnswers,
+                    scopeLabel,
+                  });
+                  onToast(
+                    `PDF berhasil diunduh (${filteredBankQuestions.length} soal): ${fileName}`,
+                    'success'
+                  );
+                };
+
+                return (
+                  <div className="space-y-3">
+                    <div className="rounded-2xl border border-indigo-200 bg-indigo-50/70 p-3.5 flex flex-wrap items-center justify-between gap-2.5">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-display font-bold text-sm text-indigo-950">
+                          Unduh Soal PDF
                         </span>
-                        <span className="text-blue-700">{q.tingkatKesulitan}</span>
-                        <span className="text-purple-700">{q.kategoriBank || 'UTAMA'}</span>
-                        <span
-                          className={
-                            q.statusVerifikasi === 'PERLU_VERIFIKASI_GURU'
-                              ? 'text-amber-700'
-                              : 'text-emerald-700'
-                          }
+                        <select
+                          value={bankFilterBuilding}
+                          onChange={(e) => setBankFilterBuilding(e.target.value)}
+                          className="rounded-xl border border-indigo-300 bg-white px-3 py-1.5 text-xs font-bold text-slate-800"
                         >
-                          {q.statusVerifikasi}
-                        </span>
+                          <option value="ALL">Semua Gedung ({questions.length} Soal)</option>
+                          {materials.map((m) => {
+                            const count = questions.filter((q) => q.kodeGedung === m.kodeGedung).length;
+                            return (
+                              <option key={m.id} value={m.kodeGedung}>
+                                {m.kodeGedung} – {m.bab} ({count} Soal)
+                              </option>
+                            );
+                          })}
+                        </select>
                       </div>
-                      <button
-                        onClick={() => {
-                          onUpdateQuestions(questions.filter((_, i) => i !== idx));
-                          onToast('Soal dihapus dari bank soal.', 'info');
-                        }}
-                        className="px-2.5 py-1 rounded-lg bg-rose-100 text-rose-700 hover:bg-rose-600 hover:text-white font-bold inline-flex items-center gap-1 cursor-pointer"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" /> Hapus
-                      </button>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <button
+                          onClick={() => handleExportPdf(false)}
+                          className="btn-blox px-3.5 py-2 rounded-xl bg-blue-600 text-white font-bold text-xs inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+                        >
+                          <FileText className="w-3.5 h-3.5" />
+                          <span>Download Soal PDF (Siswa)</span>
+                        </button>
+                        <button
+                          onClick={() => handleExportPdf(true)}
+                          className="btn-blox px-3.5 py-2 rounded-xl bg-purple-700 text-white font-bold text-xs inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+                        >
+                          <Download className="w-3.5 h-3.5" />
+                          <span>Download Soal + Kunci PDF (Guru)</span>
+                        </button>
+                      </div>
                     </div>
-                    <div className="font-bold text-slate-900 text-sm">{q.pertanyaan}</div>
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-1 text-[11px] text-slate-700">
-                      <div>
-                        <strong>A.</strong> {q.pilihanA}
-                      </div>
-                      <div>
-                        <strong>B.</strong> {q.pilihanB}
-                      </div>
-                      <div>
-                        <strong>C.</strong> {q.pilihanC}
-                      </div>
-                      <div>
-                        <strong>D.</strong> {q.pilihanD}
-                      </div>
-                    </div>
-                    <div className="text-[11px] text-emerald-800 font-bold">
-                      Kunci: {q.kunciJawaban} · Pembahasan: {q.pembahasan}
+
+                    <div className="space-y-2">
+                      <h3 className="font-display font-bold text-sm text-slate-900">
+                        Daftar Bank Soal ({filteredBankQuestions.length} Soal)
+                      </h3>
+                      {filteredBankQuestions.map((q, idx) => (
+                        <div
+                          key={q.idSoal}
+                          className="rounded-2xl border border-slate-200 bg-white p-3.5 space-y-1.5 text-xs"
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex flex-wrap items-center gap-2 font-bold">
+                              <span className="text-slate-900">
+                                #{idx + 1} · {q.kodeGedung}
+                              </span>
+                              <span className="text-blue-700">{q.tingkatKesulitan}</span>
+                              <span className="text-purple-700">{q.kategoriBank || 'UTAMA'}</span>
+                              <span
+                                className={
+                                  q.statusVerifikasi === 'PERLU_VERIFIKASI_GURU'
+                                    ? 'text-amber-700'
+                                    : 'text-emerald-700'
+                                }
+                              >
+                                {q.statusVerifikasi}
+                              </span>
+                            </div>
+                            <button
+                              onClick={() => {
+                                onUpdateQuestions(questions.filter((item) => item.idSoal !== q.idSoal));
+                                onToast('Soal dihapus dari bank soal.', 'info');
+                              }}
+                              className="px-2.5 py-1 rounded-lg bg-rose-100 text-rose-700 hover:bg-rose-600 hover:text-white font-bold inline-flex items-center gap-1 cursor-pointer"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" /> Hapus
+                            </button>
+                          </div>
+                          <div className="font-bold text-slate-900 text-sm">{q.pertanyaan}</div>
+                          <div className="grid grid-cols-2 sm:grid-cols-4 gap-1 text-[11px] text-slate-700">
+                            <div>
+                              <strong>A.</strong> {q.pilihanA}
+                            </div>
+                            <div>
+                              <strong>B.</strong> {q.pilihanB}
+                            </div>
+                            <div>
+                              <strong>C.</strong> {q.pilihanC}
+                            </div>
+                            <div>
+                              <strong>D.</strong> {q.pilihanD}
+                            </div>
+                          </div>
+                          <div className="text-[11px] text-emerald-800 font-bold">
+                            Kunci: {q.kunciJawaban} · Pembahasan: {q.pembahasan}
+                          </div>
+                        </div>
+                      ))}
                     </div>
                   </div>
-                ))}
-              </div>
+                );
+              })()}
             </>
           )}
 

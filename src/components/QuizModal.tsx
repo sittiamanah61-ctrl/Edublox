@@ -4,6 +4,7 @@ import {
   BarChart3,
   Clock,
   Crown,
+  FileText,
   Lock,
   Play,
   Plus,
@@ -21,6 +22,7 @@ import type {
   QuizMode,
   QuizQuestion,
 } from '../types/game';
+import { exportQuestionsToPdf } from '../utils/pdfExport';
 import { SoundFX } from '../utils/sound';
 
 interface QuizModalProps {
@@ -514,6 +516,33 @@ export function QuizModal({
                 {questions.length})
               </span>
               <div className="flex flex-wrap gap-2">
+                <button
+                  onClick={() => {
+                    if (filteredPool.length === 0) {
+                      onToast(
+                        'Tidak ada soal yang sesuai filter untuk diunduh sebagai PDF.',
+                        'warning'
+                      );
+                      return;
+                    }
+                    const selectedMat = materials.find((m) => m.kodeGedung === buildingFilter);
+                    const scopeParts = [
+                      selectedMat ? `${selectedMat.kodeGedung} - ${selectedMat.bab}` : 'Semua Gedung',
+                      subbabFilter !== 'ALL' ? subbabFilter : null,
+                      diffFilter !== 'ALL' ? diffFilter : null,
+                    ].filter(Boolean);
+                    const fileName = exportQuestionsToPdf({
+                      questions: filteredPool,
+                      appConfig,
+                      includeAnswers: false,
+                      scopeLabel: scopeParts.join(' | '),
+                    });
+                    onToast(`PDF soal diunduh (${filteredPool.length} soal): ${fileName}`, 'success');
+                  }}
+                  className="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  <FileText className="w-3.5 h-3.5" /> Download Soal PDF
+                </button>
                 <button
                   onClick={() => {
                     handleClose();

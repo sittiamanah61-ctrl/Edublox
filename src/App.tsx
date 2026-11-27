@@ -374,9 +374,12 @@ export default function App() {
       {activeBuilding && (
         <BuildingModal
           material={activeBuilding}
+          appConfig={appConfig}
+          buildingQuestions={questions.filter((q) => q.kodeGedung === activeBuilding.kodeGedung)}
           onClose={() => setActiveBuildingId(null)}
           onTeleport={handleTeleport}
           onStartQuiz={(kode) => setQuizPreselectBuilding(kode)}
+          onToast={showToast}
         />
       )}
 

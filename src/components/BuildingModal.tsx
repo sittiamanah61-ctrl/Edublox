@@ -2,6 +2,7 @@ import { useState } from 'react';
 import {
   AlignLeft,
   BookOpen,
+  FileText,
   GraduationCap,
   Lightbulb,
   Link2,
@@ -11,21 +12,28 @@ import {
   Play,
   X,
 } from 'lucide-react';
-import type { MaterialModule } from '../types/game';
+import type { AppConfig, MaterialModule, QuizQuestion } from '../types/game';
+import { exportQuestionsToPdf } from '../utils/pdfExport';
 import { SoundFX } from '../utils/sound';
 
 interface BuildingModalProps {
   material: MaterialModule;
+  appConfig: AppConfig;
+  buildingQuestions: QuizQuestion[];
   onClose: () => void;
   onTeleport: (x: number, z: number, label: string) => void;
   onStartQuiz: (kodeGedung: string) => void;
+  onToast: (msg: string, type?: 'success' | 'warning' | 'error' | 'info') => void;
 }
 
 export function BuildingModal({
   material,
+  appConfig,
+  buildingQuestions,
   onClose,
   onTeleport,
   onStartQuiz,
+  onToast,
 }: BuildingModalProps) {
   const [drawerMode, setDrawerMode] = useState<'none' | 'study' | 'examples'>('none');
 
@@ -179,15 +187,38 @@ export function BuildingModal({
             </button>
           </div>
 
-          <button
-            onClick={() => {
-              onClose();
-              onStartQuiz(material.kodeGedung);
-            }}
-            className="btn-blox px-5 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-green-600 text-white font-display font-bold text-sm sm:text-base inline-flex items-center gap-2 cursor-pointer"
-          >
-            <Play className="w-4 h-4 fill-current" /> Mulai Kuis Gedung Ini
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              onClick={() => {
+                if (buildingQuestions.length === 0) {
+                  onToast('Belum ada soal untuk gedung ini.', 'warning');
+                  return;
+                }
+                const fileName = exportQuestionsToPdf({
+                  questions: buildingQuestions,
+                  appConfig,
+                  includeAnswers: false,
+                  scopeLabel: `${material.kodeGedung} - ${material.bab}`,
+                });
+                onToast(
+                  `PDF soal ${material.kodeGedung} (${buildingQuestions.length} soal) diunduh: ${fileName}`,
+                  'success'
+                );
+              }}
+              className="btn-blox px-4 py-2.5 rounded-xl bg-indigo-600 text-white font-bold text-xs sm:text-sm inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <FileText className="w-4 h-4" /> Download Soal PDF ({buildingQuestions.length})
+            </button>
+            <button
+              onClick={() => {
+                onClose();
+                onStartQuiz(material.kodeGedung);
+              }}
+              className="btn-blox px-5 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-green-600 text-white font-display font-bold text-sm sm:text-base inline-flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <Play className="w-4 h-4 fill-current" /> Mulai Kuis Gedung Ini
+            </button>
+          </div>
         </div>
       </div>
     </div>
